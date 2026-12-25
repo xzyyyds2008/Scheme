@@ -1,0 +1,7 @@
+/build/
+/.idea/
+/*.md
+!/README.md
+!/Preview.md
+!/OurScheme.md
+code
