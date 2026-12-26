@@ -40,21 +40,21 @@ namespace AST {
                         bool isfalse=test.getType()==Datum_Type::D_Boolean &&
                             !std::static_pointer_cast<BooleanDatum>(test.base)->value;
                         if(!isfalse){
-                            return Evaluator::EvalResult(
-                                Evaluator::evaluate(*children[1].get(),env,tail_position));
+                            return children[1]->eval(env,tail_position);
                         }
                         if(children.size()==3){
-                            return Evaluator::EvalResult(
-                                Evaluator::evaluate(*children[2].get(),env,tail_position));
+                            return children[2]->eval(env,tail_position);
                         }
                         return Evaluator::EvalResult(Datum(new VoidDatum()));
                     }
-                    case Nodetype::Begin:{
-                        Datum result(NilAccessor::nil_datum());
-                        for(const ASTNode& child : children){
-                            result=Evaluator::evaluate(*child.get(),env,false);
+                    case Nodetype::Begin:{  
+                        if(children.empty()){
+                            return Evaluator::EvalResult(Datum(NilAccessor::nil_datum()));
                         }
-                        return Evaluator::EvalResult(result);
+                        for(size_t i=0;i+1<children.size();i++){
+                            Evaluator::evaluate(*children[i].get(),env,false);
+                        }
+                        return children.back()->eval(env,tail_position);
                     }
                     case Nodetype::Define:{
                         Datum value=Evaluator::evaluate(*children[0].get(),env,false);
@@ -77,6 +77,9 @@ namespace AST {
                         for(size_t i=1;i<children.size();i++){
                             arguments.push_back(
                                 Evaluator::evaluate(*children[i].get(),env,false));
+                        }
+                        if(tail_position){
+                            return Evaluator::EvalResult::tail_call(procedure,std::move(arguments),env.shared_from_this());
                         }
                         return Evaluator::EvalResult(
                             Evaluator::apply(procedure,arguments,env));

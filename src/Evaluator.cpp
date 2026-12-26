@@ -421,16 +421,27 @@ namespace Evaluator {
             }
             frame->add(rest_list);
         }
-        Datum result(NilAccessor::nil_datum());
-        for(const ASTNode& expression : body){
-            result=Evaluator::evaluate(*expression.get(),*frame,false);
+        if(body.empty()){
+            return EvalResult(Datum(NilAccessor::nil_datum()));
         }
-        return EvalResult(result);
+        for(size_t i=0;i+1<body.size();i++){
+            Evaluator::evaluate(*body[i].get(),*frame,false);
+        }
+        return body.back()->eval(*frame,true);
     }
 
     Datum evaluate(const ASTNodeBase& node, Env& env, bool tail_position)
     {
         Evaluator::EvalResult result=node.eval(env,tail_position);
+        while(std::holds_alternative<TailCall>(result.result)){
+            TailCall call=std::move(std::get<TailCall>(result.result));
+            if(call.procedure.getType()!=Datum_Type::D_Primitive &&
+                call.procedure.getType()!=Datum_Type::D_Closure){
+                throw SchemeException::Evaluator_Error("attempt to call a non-procedure");
+            }
+            auto callable=std::static_pointer_cast<ProcedureDatum>(call.procedure.base);
+            result=callable->apply(call.arguments,*call.environment);
+        }
         return std::get<Datum>(result.result);
     }
 
@@ -442,6 +453,15 @@ namespace Evaluator {
         }
         auto callable=std::static_pointer_cast<ProcedureDatum>(procedure.base);
         EvalResult result=callable->apply(arguments,env);
+        while(std::holds_alternative<TailCall>(result.result)){
+            TailCall call=std::move(std::get<TailCall>(result.result));
+            if(call.procedure.getType()!=Datum_Type::D_Primitive &&
+                call.procedure.getType()!=Datum_Type::D_Closure){
+                throw SchemeException::Evaluator_Error("attempt to call a non-procedure");
+            }
+            callable=std::static_pointer_cast<ProcedureDatum>(call.procedure.base);
+            result=callable->apply(call.arguments,*call.environment);
+        }
         return std::get<Datum>(result.result);
     }
 

@@ -40,6 +40,7 @@ namespace {
 }
 
 int main(){
+    // Bonus: A (proper tail recursion)
     const bool interactive=is_interactive();
     Reader::CharStream input(std::cin);
     Frame::CompileEnv compile_env;
