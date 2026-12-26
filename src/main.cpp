@@ -1,5 +1,6 @@
 #include "Analyzer.h"
 #include "Evaluator.h"
+#include "Expander.h"
 #include "Reader.h"
 
 #include <cctype>
@@ -42,6 +43,7 @@ int main(){
     const bool interactive=is_interactive();
     Reader::CharStream input(std::cin);
     Frame::CompileEnv compile_env;
+    Expander::Expander expander;
     try{
         auto environment=Evaluator::make_global_environment(compile_env);
         while(true){
@@ -51,6 +53,10 @@ int main(){
             try{
                 if(!skip_trivia(input)) break;
                 Datum_Utility::Datum expression=Reader::read_datum(input);
+                auto expanded=expander.expand_top_level(expression);
+                if(!expanded) continue;
+                expander.register_aliases(compile_env);
+                expression=*expanded;
                 auto ast=Analyzer::analyze(expression,compile_env);
                 Datum_Utility::Datum value=Evaluator::evaluate(*ast.get(),*environment,true);
                 if(value.getType()!=Datum_Utility::Datum_Type::D_Void){
